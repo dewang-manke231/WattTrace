@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WattTrace 2.0 Demo</title>
+<meta name="claude:search" content="Interactive mobile prototype of WattTrace 2.0, an AI electricity detective app. It walks through discovering appliances, reading a meter's blinking LED, running a fan speed test and projecting yearly bill savings. Dark navy phone UI with amber and teal accents. Similar to an energy audit or smart meter reader app.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#0b1426;--panel:#13213b;--line:#24365a;--tx:#e8eefc;--mu:#8fa0c4;--am:#ffb800;--te:#2dd4bf;--gr:#4ade80;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:'Bricolage Grotesque',system-ui,sans-serif;display:flex;justify-content:center;min-height:100vh}
+.app{width:100%;max-width:430px;min-height:100vh;display:flex;flex-direction:column;padding:16px 18px 18px}
+h1{font-size:22px;margin:0;font-weight:800}
+h2{font-size:24px;margin:14px 0 4px;font-weight:800;line-height:1.15}
+p{margin:0 0 12px;color:var(--mu);line-height:1.45;font-size:15px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.bolt{color:var(--am)}
+.dots{display:flex;gap:6px}.dots i{width:22px;height:5px;border-radius:3px;background:var(--line)}.dots i.on{background:var(--am)}
+main{flex:1;overflow:auto;padding-bottom:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.cam{position:relative;height:210px;border-radius:16px;background:linear-gradient(160deg,#1a2c4d,#0e1a31);border:1px solid var(--line);overflow:hidden;margin-bottom:12px}
+.box{position:absolute;border:2px solid var(--te);border-radius:8px;color:var(--te);font-size:12px;padding:2px 6px;opacity:0;animation:pop .5s forwards;background:rgba(45,212,191,.08)}
+.box b{position:absolute;top:-1px;left:-1px;background:var(--te);color:#06202a;font-size:11px;padding:1px 6px;border-radius:6px 0 6px 0}
+@keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+.scanline{position:absolute;left:0;right:0;height:2px;background:var(--te);box-shadow:0 0 14px var(--te);animation:scan 2.6s ease-in-out infinite}
+@keyframes scan{0%{top:0}50%{top:100%}100%{top:0}}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.chk{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);background:none;color:#06202a;font-weight:800;cursor:pointer}
+.chk.on{background:var(--te);border-color:var(--te)}
+.meter{display:flex;flex-direction:column;align-items:center;padding:18px 0}
+.led{width:46px;height:46px;border-radius:50%;background:#4a1f26;border:3px solid #2a1218;transition:.05s}
+.led.on{background:#ff3b4e;box-shadow:0 0 34px 10px rgba(255,59,78,.65)}
+.big{font-size:42px;font-weight:800;color:var(--am);line-height:1}
+.big small{font-size:18px;color:var(--mu);font-weight:600}
+.btn{width:100%;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:800;font-size:16px;cursor:pointer;background:var(--am);color:#2a1d00}
+.btn.alt{background:var(--panel);color:var(--tx);border:1px solid var(--line)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.two{display:flex;gap:10px;margin-bottom:12px}
+.two .btn{flex:1}
+.nav{display:flex;gap:10px;margin-top:6px}
+.nav .btn.alt{width:34%}
+input[type=number]{width:100px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit;font-size:16px}
+input[type=range]{width:100%;accent-color:var(--am)}
+.formula{font-family:ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--te);margin-top:8px}
+.bars{display:flex;align-items:flex-end;gap:18px;height:120px;margin:8px 0}
+.bar{flex:1;border-radius:8px 8px 0 0;text-align:center;font-weight:800;padding-top:6px;transition:height .6s}
+.save{border-color:var(--gr)}
+.note{font-size:12px;color:var(--mu);text-align:center;margin-top:10px}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;background:rgba(45,212,191,.14);color:var(--te);font-size:13px}
+@media (prefers-reduced-motion:reduce){.scanline{animation:none}.box{animation:none;opacity:1}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top"><h1><span class="bolt">⚡</span> WattTrace 2.0</h1><div class="dots" id="dots"></div></div>
+  <main id="screen"></main>
+  <div class="nav"><button class="btn alt" id="back" onclick="go(-1)">Back</button><button class="btn" id="next" onclick="go(1)">Next</button></div>
+  <div class="note">Prototype demo with simulated readings. Figures are illustrative.</div>
+</div>
+<script>
+var S={step:0,K:3200,apps:{fan:true,fridge:true,tv:false},tap:null,tapT:null,meterOk:false,t5:null,t3:null,busy:false,hours:8,tariff:8};
+var inr=function(n){return '₹'+Math.round(n).toLocaleString('en-IN')};
+function T(P){return 3600000/(S.K*P)}
+function led(on){var l=document.getElementById('led');if(l)l.classList.toggle('on',on)}
+var blinkTimer=null;
+function blink(ms){clearInterval(blinkTimer);var s=false;blinkTimer=setInterval(function(){s=!s;led(s)},ms)}
+function stopBlink(){clearInterval(blinkTimer);led(false)}
+
+function render(){
+  document.getElementById('dots').innerHTML=[0,1,2,3].map(function(i){return '<i class="'+(i<=S.step?'on':'')+'"></i>'}).join('');
+  var el=document.getElementById('screen'),h='';
+  stopBlink();
+  if(S.step==0){
+    h='<h2>Find your appliances</h2><p>Walk through your home with the camera. WattTrace spots appliances and you confirm them.</p>'+
+    '<div class="cam"><div class="scanline"></div>'+
+    '<div class="box" style="left:36%;top:8%;width:30%;height:26%;animation-delay:.6s"><b>Ceiling fan</b></div>'+
+    '<div class="box" style="left:6%;top:36%;width:26%;height:55%;animation-delay:1.3s"><b>Refrigerator</b></div>'+
+    '<div class="box" style="left:56%;top:50%;width:36%;height:32%;animation-delay:2s"><b>Television</b></div></div>'+
+    '<div class="card">'+[['fan','Ceiling fan'],['fridge','Refrigerator'],['tv','Television']].map(function(a){
+      return '<div class="row"><span>'+a[1]+'</span><button class="chk '+(S.apps[a[0]]?'on':'')+'" onclick="tog(\''+a[0]+'\')">'+(S.apps[a[0]]?'✓':'')+'</button></div>'}).join('')+'</div>';
+  }
+  if(S.step==1){
+    h='<h2>Scan the meter</h2><p>Point the camera at the blinking energy LED. WattTrace reads the meter constant and times each pulse.</p>'+
+    '<div class="card meter"><div class="led" id="led"></div><div style="margin-top:14px"><span class="pill">Meter constant read: '+S.K.toLocaleString('en-IN')+' imp/kWh</span></div></div>'+
+    '<div class="card"><div class="row"><span>Meter constant (imp/kWh)</span><input type="number" id="k" value="'+S.K+'" onchange="setK(this.value)"></div>'+
+    '<p style="margin-top:10px">Try it: tap once on each LED blink. The time between taps gives the power.</p>'+
+    '<div class="two"><button class="btn alt" onclick="tapPulse()">Tap on blink</button><button class="btn alt" onclick="demoRead()">Use demo reading</button></div>'+
+    '<div id="meterOut">'+meterOut()+'</div>'+
+    '<div class="formula">P (W) = 3,600,000 / (K × T)</div></div>';
+    blink(900);
+  }
+  if(S.step==2){
+    h='<h2>Run a guided test</h2><p>Voice prompt: “Set the ceiling fan to speed 5, then to speed 3. Keep other loads steady.”</p>'+
+    '<div class="card meter" style="padding:10px"><div class="led" id="led"></div><div id="testStatus" class="note" style="margin-top:10px">Ready. Choose a fan speed to test.</div></div>'+
+    '<div class="two"><button class="btn alt" onclick="runTest(5,75)">Test speed 5</button><button class="btn alt" onclick="runTest(3,42)">Test speed 3</button></div>'+
+    '<div class="card"><div class="row"><span>Speed 5</span><b id="r5">'+res(S.t5)+'</b></div><div class="row"><span>Speed 3</span><b id="r3">'+res(S.t3)+'</b></div></div>'+bars();
+  }
+  if(S.step==3){
+    var d=S.t5.P-S.t3.P,kwh=d/1000*S.hours*365,cost=kwh*S.tariff;
+    h='<h2>Verified savings</h2><p>Speed 3 draws less power than speed 5. If it is comfortable, here is what you save.</p>'+
+    bars()+
+    '<div class="card save"><div class="big">'+d+' W <small>less power</small></div><div style="height:10px"></div><div class="big">'+inr(cost)+' <small>per year</small></div><p style="margin:8px 0 0">'+kwh.toFixed(1)+' kWh saved per year</p></div>'+
+    '<div class="card"><div class="row"><span>Hours per day</span><b id="hv">'+S.hours+'</b></div><input type="range" min="1" max="24" value="'+S.hours+'" oninput="S.hours=+this.value;render3()">'+
+    '<div class="row"><span>Tariff (₹ per kWh)</span><b id="tv">'+S.tariff+'</b></div><input type="range" min="3" max="15" step="0.5" value="'+S.tariff+'" oninput="S.tariff=+this.value;render3()"></div>'+
+    '<p>Actual savings depend on measured conditions and your usage.</p>';
+  }
+  el.innerHTML=h;
+  var b=document.getElementById('back'),n=document.getElementById('next');
+  b.style.visibility=S.step==0?'hidden':'visible';
+  n.textContent=S.step==3?'Start over':'Next';
+  n.disabled=!canNext();
+}
+function render3(){var el=document.getElementById('screen'),y=el.scrollTop;render();document.getElementById('screen').scrollTop=y}
+function canNext(){
+  if(S.step==0)return S.apps.fan;
+  if(S.step==1)return S.meterOk;
+  if(S.step==2)return !!(S.t5&&S.t3)&&!S.busy;
+  return true;
+}
+function go(d){
+  if(S.step==3&&d==1){S.step=0;S.t5=S.t3=null;S.meterOk=false;S.tap=null;S.tapT=null;render();return}
+  S.step=Math.max(0,Math.min(3,S.step+d));render();
+}
+function tog(k){S.apps[k]=!S.apps[k];render()}
+function setK(v){v=+v;if(v>0){S.K=v;S.tapT=null;S.meterOk=false;document.getElementById('meterOut').innerHTML=meterOut();document.getElementById('next').disabled=true}}
+function meterOut(){
+  if(!S.tapT)return '<div class="note">No reading yet.</div>';
+  var P=3600000/(S.K*S.tapT);
+  return '<div class="big">'+P.toFixed(0)+' W <small>whole-home average</small></div><div class="note">Pulse gap T = '+S.tapT.toFixed(1)+' s</div>';
+}
+function tapPulse(){
+  var now=performance.now();
+  if(S.tap&&now-S.tap>1500&&now-S.tap<120000){S.tapT=(now-S.tap)/1000;S.meterOk=true;document.getElementById('next').disabled=false}
+  S.tap=now;
+  document.getElementById('meterOut').innerHTML=meterOut();
+}
+function demoRead(){S.tapT=T(300);S.meterOk=true;document.getElementById('meterOut').innerHTML=meterOut();document.getElementById('next').disabled=false}
+function res(r){return r?r.P+' W':'Not tested'}
+function bars(){
+  if(!(S.t5&&S.t3))return '';
+  var m=Math.max(S.t5.P,S.t3.P);
+  return '<div class="card"><div class="bars"><div class="bar" style="height:'+(S.t5.P/m*100)+'%;background:var(--am);color:#2a1d00">'+S.t5.P+' W<br>Speed 5</div><div class="bar" style="height:'+(S.t3.P/m*100)+'%;background:var(--te);color:#06202a">'+S.t3.P+' W<br>Speed 3</div></div></div>';
+}
+function runTest(speed,P){
+  if(S.busy)return;S.busy=true;
+  var st=document.getElementById('testStatus'),n=0;
+  document.getElementById('next').disabled=true;
+  stopBlink();blink(350);
+  st.textContent='Timing LED pulses at speed '+speed+' (demo speed)…';
+  var iv=setInterval(function(){n++;st.textContent='Pulse '+n+' of 4 captured…';if(n>=4){clearInterval(iv);finish()}},750);
+  function finish(){
+    stopBlink();
+    var t=T(P),r={P:P,t:t};
+    if(speed==5)S.t5=r;else S.t3=r;
+    S.busy=false;
+    var y=document.getElementById('screen').scrollTop;
+    render();
+    document.getElementById('screen').scrollTop=y;
+    document.getElementById('testStatus').textContent='Speed '+speed+': pulse gap '+t.toFixed(1)+' s, so '+P+' W.';
+  }
+}
+render();
+</script>
+</body>
+</html>
